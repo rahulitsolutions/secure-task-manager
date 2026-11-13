@@ -24,7 +24,7 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://taskuser:taskpassword@db:5432/taskdb
+      DATABASE_URL: postgresql+psycopg2://taskuser:taskpassword@db:5432/taskdb
       JWT_SECRET_KEY: local-development-secret
     ports:
       - "8000:8000"
