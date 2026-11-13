@@ -15,6 +15,7 @@ pipeline
         }
         stage('Deploy'){
             steps {
+                sh 'ls -la'
                 echo 'Deployment step completed!'
             }
         }
