@@ -13,3 +13,6 @@ build/
 coverage/
 .coverage
 .pytest_cache/
+*.pem
+terraform.tfvars
+.DS_Store

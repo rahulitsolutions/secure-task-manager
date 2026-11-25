@@ -1,0 +1,8 @@
+---
+- name: Deploy Secure Task Manager
+  hosts: app
+  become: true
+  gather_facts: false
+
+  roles:
+    - app

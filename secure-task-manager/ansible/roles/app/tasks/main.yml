@@ -1,0 +1,137 @@
+---
+- name: Verify Docker is available
+  ansible.builtin.command:
+    cmd: docker info
+  changed_when: false
+
+- name: Get temporary ECR login password using the EC2 role
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/aws
+      - ecr
+      - get-login-password
+      - --region
+      - ap-south-1
+  register: ecr_login_password
+  changed_when: false
+  no_log: true
+
+- name: Authenticate Docker to ECR
+  ansible.builtin.command:
+    argv:
+      - docker
+      - login
+      - --username
+      - AWS
+      - --password-stdin
+      - 305241528251.dkr.ecr.ap-south-1.amazonaws.com
+    stdin: "{{ ecr_login_password.stdout }}"
+  changed_when: false
+  no_log: true
+
+- name: Pull the application image
+  ansible.builtin.command:
+    argv:
+      - docker
+      - pull
+      - 305241528251.dkr.ecr.ap-south-1.amazonaws.com/secure-task-manager-dev:dev-v1
+  register: app_image_pull
+  changed_when: "'Downloaded newer image' in app_image_pull.stdout"
+
+- name: Display image pull result
+  ansible.builtin.debug:
+    var: app_image_pull.stdout_lines
+
+- name: Install Python dependency for Docker modules
+  ansible.builtin.apt:
+    name: python3-requests
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Retrieve database credentials
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/aws
+      - secretsmanager
+      - get-secret-value
+      - --secret-id
+      - secure-task-manager/dev/db-credentials-v6
+      - --region
+      - ap-south-1
+      - --query
+      - SecretString
+      - --output
+      - text
+  register: database_secret_result
+  changed_when: false
+  no_log: true
+
+- name: Retrieve JWT secret
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/aws
+      - secretsmanager
+      - get-secret-value
+      - --secret-id
+      - secure-task-manager/dev/jwt-secret
+      - --region
+      - ap-south-1
+      - --query
+      - SecretString
+      - --output
+      - text
+  register: jwt_secret_result
+  changed_when: false
+  no_log: true
+
+- name: Parse application secrets
+  ansible.builtin.set_fact:
+    database_credentials: "{{ database_secret_result.stdout | from_json }}"
+    jwt_credentials: "{{ jwt_secret_result.stdout | from_json }}"
+  no_log: true
+
+- name: Validate required secret fields
+  ansible.builtin.assert:
+    that:
+      - database_credentials.username | length > 0
+      - database_credentials.password | length > 0
+      - jwt_credentials.JWT_SECRET_KEY | length >= 32
+      - jwt_credentials.JWT_SECRET_KEY != 'change-this-in-production'
+  no_log: true
+
+- name: Start Secure Task Manager container
+  community.docker.docker_container:
+    name: secure-task-manager
+    image: >-
+      305241528251.dkr.ecr.ap-south-1.amazonaws.com/secure-task-manager-dev:dev-v1
+    state: started
+    restart_policy: unless-stopped
+    published_ports:
+      - "8000:8000"
+    env:
+      DATABASE_URL: >-
+        postgresql+psycopg2://{{ database_credentials.username | urlencode | replace('/', '%2F') }}:{{ database_credentials.password | urlencode | replace('/', '%2F') }}@secure-task-manager-dev-db.clyy8u4msjjl.ap-south-1.rds.amazonaws.com:5432/taskdb
+      JWT_SECRET_KEY: "{{ jwt_credentials.JWT_SECRET_KEY }}"
+    log_driver: json-file
+    log_options:
+      max-size: "10m"
+      max-file: "3"
+  no_log: true
+  diff: false
+
+- name: Wait for application health endpoint
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8000/health
+    method: GET
+    status_code: 200
+    return_content: true
+  register: app_health
+  until: app_health.status | default(0) == 200
+  retries: 12
+  delay: 5
+  changed_when: false
+
+- name: Display application health response
+  ansible.builtin.debug:
+    var: app_health.json

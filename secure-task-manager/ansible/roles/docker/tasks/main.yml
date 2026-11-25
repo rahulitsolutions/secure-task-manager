@@ -1,0 +1,23 @@
+---
+- name: Install Docker from Ubuntu repositories
+  ansible.builtin.apt:
+    name: docker.io
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure Docker is enabled and running
+  ansible.builtin.systemd_service:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Verify Docker client and daemon
+  ansible.builtin.command:
+    cmd: docker version
+  register: docker_version
+  changed_when: false
+
+- name: Display Docker version information
+  ansible.builtin.debug:
+    var: docker_version.stdout_lines

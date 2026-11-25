@@ -1,0 +1,10 @@
+---
+- name: Configure Secure Task Manager application server
+  hosts: app
+  become: true
+  gather_facts: true
+
+  roles:
+    - common
+    - docker
+    - aws_cli

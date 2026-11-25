@@ -1,0 +1,13 @@
+---
+- name: Refresh Ubuntu package cache
+  ansible.builtin.apt: #This is the Ansible APT module for managing Ubuntu packages
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install basic server utilities
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - unzip
+    state: present
