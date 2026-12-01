@@ -1,0 +1,56 @@
+pipeline {
+    agent any
+
+    parameters {
+        choice(
+            name: 'TERRAFORM_ACTION',
+            choices: ['plan', 'apply'],
+            description: 'Choose whether to preview or apply infrastructure changes'
+        )
+    }
+
+    environment {
+        AWS_REGION = 'ap-south-1'
+        TF_WORKSPACE = 'secure-task-manager-dev'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Terraform format check') {
+            steps {
+                sh 'terraform fmt -check -recursive'
+            }
+        }
+
+        stage('Terraform validate') {
+            steps {
+                sh 'terraform init -input=false'
+                sh 'terraform validate'
+            }
+        }
+
+        stage('Terraform plan') {
+            steps {
+                sh 'terraform plan -input=false -out=tfplan'
+            }
+        }
+
+        stage('Terraform apply') {
+            when {
+                expression {
+                    params.TERRAFORM_ACTION == 'apply'
+                }
+            }
+            steps {
+                input message: 'Review the Terraform plan. Apply these infrastructure changes?',
+                      ok: 'Apply'
+                sh 'terraform apply -input=false -auto-approve tfplan'
+            }
+        }
+    }
+}
