@@ -4,7 +4,10 @@
     name: docker.io
     state: present
     update_cache: true
-    cache_valid_time: 3600
+
+- name: Reload systemd units
+  ansible.builtin.systemd_service:
+    daemon_reload: true
 
 - name: Ensure Docker is enabled and running
   ansible.builtin.systemd_service:
@@ -15,6 +18,7 @@
 - name: Verify Docker client and daemon
   ansible.builtin.command:
     cmd: docker version
+  become: true
   register: docker_version
   changed_when: false
 
