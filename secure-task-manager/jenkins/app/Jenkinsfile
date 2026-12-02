@@ -1,0 +1,52 @@
+#secure-task-manager-ansible 
+pipeline {
+    agent any
+
+    options {
+        disableConcurrentBuilds()
+        timeout(time: 30, unit: 'MINUTES')
+    }
+
+    /*parameters {
+        choice(name: 'PLAYBOOK', choices: ['site.yml', 'deploy.yml'],
+               description: 'Playbook under ansible/playbooks')
+        booleanParam(name: 'CHECK_ONLY', defaultValue: false,
+                     description: 'Run with --check (dry run)')
+    }*/
+
+    environment {
+        AWS_DEFAULT_REGION = 'ap-south-1'
+        ANSIBLE_HOST_KEY_CHECKING = 'False'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps { checkout scm }
+        }
+
+        stage('Check Tools') {
+            steps {
+                sh 'ansible --version && terraform version'
+            }
+        }
+
+        stage('Read Terraform Outputs') {
+            steps {
+                withCredentials([[
+                    $class: 'AmazonWebServicesCredentialsBinding',
+                    credentialsId: 'aws-jenkins',
+                    accessKeyVariable: 'AWS_ACCESS_KEY_ID',
+                    secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
+                ]]) {
+                    dir('secure-task-manager/terraform') {
+                        sh 'terraform init -input=false'
+                        script {
+                            env.BASTION_IP = sh(script: 'terraform output -raw bastion_public_ip', returnStdout: true).trim()
+                            env.APP_IP     = sh(script: 'terraform output -raw app_private_ip', returnStdout: true).trim()
+                        }
+                    }
+                }
+            }
+        }
+    }    
+}
