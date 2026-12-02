@@ -1,27 +1,56 @@
-- name: Create AWS CLI staging directory
-  ansible.builtin.file:
-    path: /tmp/awscli-install
-    state: directory
-    mode: "0755"
+---
+- name: Check whether AWS CLI is already installed
+  ansible.builtin.stat:
+    path: /usr/local/bin/aws
+  register: aws_cli_binary
 
-- name: Download AWS CLI v2
-  ansible.builtin.get_url:
-    url: https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
-    dest: /tmp/awscli-install/awscliv2.zip
-    mode: "0600"
+- name: Install AWS CLI v2 when missing
+  when: not aws_cli_binary.stat.exists
+  block:
+    - name: Ensure unzip is installed
+      ansible.builtin.apt:
+        name: unzip
+        state: present
+        update_cache: true
 
-- name: Extract AWS CLI installer
-  ansible.builtin.unarchive:
-    src: /tmp/awscli-install/awscliv2.zip
-    dest: /tmp/awscli-install
-    remote_src: true
+    - name: Download AWS CLI v2 for Linux x86_64
+      ansible.builtin.get_url:
+        url: https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip
+        dest: /tmp/awscliv2.zip
+        mode: "0600"
+        timeout: 120
 
-- name: Install AWS CLI
+    - name: Extract AWS CLI installer
+      ansible.builtin.unarchive:
+        src: /tmp/awscliv2.zip
+        dest: /tmp
+        remote_src: true
+
+    - name: Install AWS CLI
+      ansible.builtin.command:
+        argv:
+          - /tmp/aws/install
+          - --install-dir
+          - /usr/local/aws-cli
+          - --bin-dir
+          - /usr/local/bin
+        creates: /usr/local/bin/aws
+
+  always:
+    - name: Remove temporary installer files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /tmp/awscliv2.zip
+        - /tmp/aws
+
+- name: Verify AWS CLI installation
   ansible.builtin.command:
-    cmd: /tmp/awscli-install/aws/install --update
-    creates: /usr/local/bin/aws
+    cmd: /usr/local/bin/aws --version
+  register: aws_cli_version
+  changed_when: false
 
-- name: Remove staging directory
-  ansible.builtin.file:
-    path: /tmp/awscli-install
-    state: absent
+- name: Display AWS CLI version
+  ansible.builtin.debug:
+    var: aws_cli_version.stdout
