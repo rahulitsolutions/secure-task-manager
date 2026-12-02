@@ -1,6 +1,11 @@
 pipeline {
     agent any
 
+    options {
+        disableConcurrentBuilds()
+        timeout(time: 30, unit: 'MINUTES')
+    }
+
     parameters {
         choice(
             name: 'TERRAFORM_ACTION',
@@ -10,8 +15,8 @@ pipeline {
     }
 
     environment {
-        AWS_REGION = 'ap-south-1'
-        TF_WORKSPACE = 'secure-task-manager-dev'
+        AWS_REGION         = 'ap-south-1'
+        AWS_DEFAULT_REGION = 'ap-south-1'
     }
 
     stages {
@@ -27,29 +32,48 @@ pipeline {
             }
         }
 
-        stage('Terraform validate') {
+        stage('Terraform init and validate') {
             steps {
-                sh 'terraform init -input=false'
-                sh 'terraform validate'
+                withCredentials([[
+                    $class: 'AmazonWebServicesCredentialsBinding',
+                    credentialsId: 'aws-jenkins',
+                    accessKeyVariable: 'AWS_ACCESS_KEY_ID',
+                    secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
+                ]]) {
+                    sh 'terraform init -input=false'
+                    sh 'terraform validate'
+                }
             }
         }
 
         stage('Terraform plan') {
             steps {
-                sh 'terraform plan -input=false -out=tfplan'
+                withCredentials([[
+                    $class: 'AmazonWebServicesCredentialsBinding',
+                    credentialsId: 'aws-jenkins',
+                    accessKeyVariable: 'AWS_ACCESS_KEY_ID',
+                    secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
+                ]]) {
+                    sh 'terraform plan -input=false -out=tfplan'
+                }
             }
         }
 
         stage('Terraform apply') {
             when {
-                expression {
-                    params.TERRAFORM_ACTION == 'apply'
-                }
+                expression { params.TERRAFORM_ACTION == 'apply' }
             }
             steps {
                 input message: 'Review the Terraform plan. Apply these infrastructure changes?',
                       ok: 'Apply'
-                sh 'terraform apply -input=false -auto-approve tfplan'
+                withCredentials([[
+                    $class: 'AmazonWebServicesCredentialsBinding',
+                    credentialsId: 'aws-jenkins',
+                    accessKeyVariable: 'AWS_ACCESS_KEY_ID',
+                    secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
+                ]]) {
+                    sh 'terraform apply -input=false -auto-approve tfplan'
+                }
             }
         }
     }
