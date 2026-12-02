@@ -19,6 +19,15 @@
         dest: /tmp/awscliv2.zip
         mode: "0600"
         timeout: 120
+        
+    - name: Check that the AWS CLI archive downloaded
+      ansible.builtin.stat:
+        path: /tmp/awscliv2.zip
+      register: aws_zip
+
+    - name: Show archive status
+      ansible.builtin.debug:
+        msg: "exists={{ aws_zip.stat.exists }} size={{ aws_zip.stat.size | default('n/a') }}"
 
     - name: Extract AWS CLI installer
       ansible.builtin.unarchive:
