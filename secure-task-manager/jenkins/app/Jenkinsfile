@@ -41,7 +41,7 @@ pipeline {
                         sh 'terraform init -input=false'
                         script {
                             env.BASTION_IP = sh(script: 'terraform output -raw bastion_public_ip', returnStdout: true).trim()
-                            env.APP_IP     = sh(script: 'terraform output -raw app_private_ip', returnStdout: true).trim()
+                            env.APP_IP     = sh(script: 'terraform output -raw ec2_private_ip', returnStdout: true).trim()
                         }
                     }
                 }
