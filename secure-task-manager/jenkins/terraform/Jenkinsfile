@@ -28,7 +28,10 @@ pipeline {
 
         stage('Terraform format check') {
             steps {
-                sh 'terraform fmt -check -recursive'
+                dir('terraform') {
+                    sh 'terraform fmt -check -recursive'
+                }
+            
             }
         }
 
@@ -40,9 +43,12 @@ pipeline {
                     accessKeyVariable: 'AWS_ACCESS_KEY_ID',
                     secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
                 ]]) {
-                    sh 'terraform init -input=false'
-                    sh 'terraform validate'
+                    dir('terraform') {
+                        sh 'terraform init -input=false'
+                        sh 'terraform validate'
+                    }
                 }
+            
             }
         }
 
@@ -54,7 +60,10 @@ pipeline {
                     accessKeyVariable: 'AWS_ACCESS_KEY_ID',
                     secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
                 ]]) {
-                    sh 'terraform plan -input=false -out=tfplan'
+                    dir('terraform') {
+                        sh 'terraform plan -input=false -out=tfplan'
+                    }
+            
                 }
             }
         }
@@ -72,9 +81,11 @@ pipeline {
                     accessKeyVariable: 'AWS_ACCESS_KEY_ID',
                     secretKeyVariable: 'AWS_SECRET_ACCESS_KEY'
                 ]]) {
-                    sh 'terraform apply -input=false -auto-approve tfplan'
+                    dir('terraform') {
+                        sh 'terraform apply -input=false -auto-approve tfplan'
+                    }
                 }
             }
         }
     }
-}
+}   
