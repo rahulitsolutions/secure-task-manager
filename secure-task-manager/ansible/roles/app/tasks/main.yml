@@ -56,7 +56,7 @@
       - secretsmanager
       - get-secret-value
       - --secret-id
-      - secure-task-manager/dev/db-credentials-v6
+      - secure-task-manager/dev/db-credentials-v1
       - --region
       - ap-south-1
       - --query
