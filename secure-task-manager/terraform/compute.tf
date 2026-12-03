@@ -54,7 +54,7 @@ resource "random_password" "db_password" {
 }
 
 resource "aws_secretsmanager_secret" "db_credentials" {
-  name        = "${var.project_name}/${var.environment}/db-credentials-v8"
+  name        = "${var.project_name}/${var.environment}/db-credentials-v1"
   description = "Database credentials for Task Manager application"
 
   tags = {
