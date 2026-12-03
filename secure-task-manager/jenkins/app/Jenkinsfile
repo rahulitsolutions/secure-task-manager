@@ -15,6 +15,10 @@ pipeline {
 
     environment {
         AWS_DEFAULT_REGION = 'ap-south-1'
+        AWS_REGION  = 'ap-south-1'
+        AWS_ACCOUNT = '305241528251'
+        ECR_REPO    = "${AWS_ACCOUNT}.dkr.ecr.${AWS_REGION}.amazonaws.com/secure-task-manager-dev"
+        IMAGE_TAG   = "dev-${env.BUILD_NUMBER}"
     }
 
     stages {
@@ -25,6 +29,31 @@ pipeline {
         stage('Check Tools') {
             steps {
                 sh 'ansible --version && terraform version'
+            }
+        }
+
+        stage('Build and Push Image') {
+            when {
+                expression { params.PLAYBOOK == 'deploy.yml' }
+            }
+            steps {
+                withCredentials([[
+                    $class: 'AmazonWebServicesCredentialsBinding',
+                    credentialsId: 'aws-jenkins'
+                ]]) {
+                    sh '''
+                        set -e
+                        aws ecr get-login-password --region "$AWS_REGION" \
+                          | docker login --username AWS --password-stdin \
+                            "$AWS_ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com"
+
+                        docker build -t "$ECR_REPO:$IMAGE_TAG" secure-task-manager/app
+
+                        docker tag "$ECR_REPO:$IMAGE_TAG" "$ECR_REPO:latest"
+                        docker push "$ECR_REPO:$IMAGE_TAG"
+                        docker push "$ECR_REPO:latest"
+                    '''
+                }
             }
         }
 
@@ -73,8 +102,13 @@ EOF
                             EXTRA=""
                             if [ "${CHECK_ONLY}" = "true" ]; then EXTRA="--check"; fi
 
+                            IMAGE_ARG=""
+                            if [ "${PLAYBOOK}" = "deploy.yml" ]; then
+                                IMAGE_ARG="-e app_image=${ECR_REPO}:${IMAGE_TAG}"
+                            fi
+
                             ansible-playbook -i inventories/dev/jenkins_hosts.ini \
-                                playbooks/${PLAYBOOK} $EXTRA
+                                playbooks/${PLAYBOOK} $EXTRA $IMAGE_ARG
                         '''
                     }
                 }

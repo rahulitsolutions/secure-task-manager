@@ -34,7 +34,7 @@
     argv:
       - docker
       - pull
-      - 305241528251.dkr.ecr.ap-south-1.amazonaws.com/secure-task-manager-dev:dev-v1
+      - "{{ app_image }}"
   register: app_image_pull
   changed_when: "'Downloaded newer image' in app_image_pull.stdout"
 
@@ -103,8 +103,7 @@
 - name: Start Secure Task Manager container
   community.docker.docker_container:
     name: secure-task-manager
-    image: >-
-      305241528251.dkr.ecr.ap-south-1.amazonaws.com/secure-task-manager-dev:dev-v1
+    image: "{{ app_image }}"
     state: started
     restart_policy: unless-stopped
     published_ports:
