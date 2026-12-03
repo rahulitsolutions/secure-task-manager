@@ -47,7 +47,7 @@ pipeline {
                           | docker login --username AWS --password-stdin \
                             "$AWS_ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com"
 
-                        docker build -t "$ECR_REPO:$IMAGE_TAG" secure-task-manager/app
+                        docker build --platform linux/amd64 -t "$ECR_REPO:$IMAGE_TAG" secure-task-manager/app
 
                         docker tag "$ECR_REPO:$IMAGE_TAG" "$ECR_REPO:latest"
                         docker push "$ECR_REPO:$IMAGE_TAG"
