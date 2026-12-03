@@ -15,4 +15,4 @@ coverage/
 .pytest_cache/
 *.pem
 .DS_Store
-inventories/dev/jenkins_hosts.ini 
+inventories/dev/jenkins_hosts.ini
